@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CalendarPanel } from "./components/CalendarPanel";
 
 const stack = [
   { name: "React", detail: "19" },
@@ -42,6 +43,8 @@ function App() {
       >
         Count is {count}
       </button>
+
+      <CalendarPanel />
     </main>
   );
 }
