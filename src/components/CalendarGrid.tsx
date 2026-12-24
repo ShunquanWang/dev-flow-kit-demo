@@ -1,20 +1,34 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import type { KeyboardEvent } from "react";
 import {
-  buildMonthCells,
+  addDays,
+  buildMonthWeeks,
+  daysInMonth,
   formatDate,
+  formatMonthTitle,
   isSameDay,
+  isSameMonth,
   WEEK_LABELS,
 } from "../lib/calendar";
+import type { CalendarDateParts } from "../lib/calendar";
 
 interface CalendarGridProps {
-  viewDate: Date;
-  selectedDate: Date;
-  today: Date;
-  onSelect: (date: Date) => void;
+  viewDate: CalendarDateParts;
+  selectedDate: CalendarDateParts;
+  today: CalendarDateParts;
+  onSelect: (date: CalendarDateParts) => void;
 }
 
 const BASE_CELL_CLASS =
-  "flex h-10 w-full items-center justify-center border font-mono text-sm transition";
+  "flex h-10 w-full items-center justify-center border font-mono text-sm transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-paper focus-visible:outline-none";
+
+/** 方向键按「日历日」移动焦点，跨月时由选中日期带动网格切月。 */
+const ARROW_DELTAS: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+};
 
 function getCellClass(isToday: boolean, isSelected: boolean): string {
   if (isSelected) {
@@ -36,19 +50,73 @@ export function CalendarGrid({
   today,
   onSelect,
 }: CalendarGridProps) {
-  const cells = useMemo(() => buildMonthCells(viewDate), [viewDate]);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<CalendarDateParts | null>(null);
+  const weeks = useMemo(
+    () => buildMonthWeeks(viewDate.year, viewDate.month),
+    [viewDate.year, viewDate.month],
+  );
+
+  // 只让一个日期进入 Tab 顺序：选中日期在本月时用它，否则退回本月 1 日。
+  const tabStopDate = isSameMonth(selectedDate, viewDate)
+    ? selectedDate
+    : { year: viewDate.year, month: viewDate.month, day: 1 };
+  const tabStopKey = formatDate(tabStopDate);
+
+  // 方向键可能把选中日期移到相邻月份，等新月份的网格提交到 DOM 后再移焦。
+  useLayoutEffect(() => {
+    const pendingFocus = pendingFocusRef.current;
+    if (!pendingFocus) {
+      return;
+    }
+
+    pendingFocusRef.current = null;
+    const key = formatDate(pendingFocus);
+    const target = gridRef.current?.querySelector<HTMLButtonElement>(
+      `button[data-date="${key}"]`,
+    );
+    target?.focus();
+  });
+
+  function handleKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    date: CalendarDateParts,
+  ) {
+    const delta = ARROW_DELTAS[event.key];
+    let target: CalendarDateParts;
+
+    if (delta !== undefined) {
+      target = addDays(date, delta);
+    } else if (event.key === "Home") {
+      target = { year: date.year, month: date.month, day: 1 };
+    } else if (event.key === "End") {
+      target = {
+        year: date.year,
+        month: date.month,
+        day: daysInMonth(date.year, date.month),
+      };
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    pendingFocusRef.current = target;
+    onSelect(target);
+  }
 
   return (
     <div
+      ref={gridRef}
       role="grid"
-      aria-label={`${formatDate(viewDate)} 日历`}
-      className="mt-4 grid max-w-md grid-cols-7 gap-1"
+      aria-label={`${formatMonthTitle(viewDate)}日历`}
+      className="mt-4 max-w-md"
     >
-      <div role="row" className="contents">
+      <div role="row" className="grid grid-cols-7 gap-1">
         {WEEK_LABELS.map((label) => (
           <div
             key={label}
             role="columnheader"
+            aria-label={`星期${label}`}
             className="flex h-8 items-center justify-center font-mono text-xs text-ink/55"
           >
             {label}
@@ -56,38 +124,51 @@ export function CalendarGrid({
         ))}
       </div>
 
-      <div role="row" className="contents">
-        {cells.map((cell, index) => {
-          if (!cell) {
+      {weeks.map((week, weekIndex) => (
+        <div
+          key={`week-${weekIndex}`}
+          role="row"
+          className="mt-1 grid grid-cols-7 gap-1"
+        >
+          {week.map((cell, cellIndex) => {
+            if (!cell) {
+              return (
+                <div
+                  key={`empty-${weekIndex}-${cellIndex}`}
+                  role="gridcell"
+                  aria-hidden="true"
+                />
+              );
+            }
+
+            const dateKey = formatDate(cell);
+            const isToday = isSameDay(cell, today);
+            const isSelected = isSameDay(cell, selectedDate);
+
             return (
-              <div key={`empty-${index}`} role="gridcell" aria-hidden="true" />
-            );
-          }
-
-          const cellDate = new Date(cell.year, cell.month, cell.day);
-          const isToday = isSameDay(cellDate, today);
-          const isSelected = isSameDay(cellDate, selectedDate);
-
-          return (
-            <div
-              key={formatDate(cellDate)}
-              role="gridcell"
-              aria-selected={isSelected}
-              className="p-0.5"
-            >
-              <button
-                type="button"
-                aria-label={formatDate(cellDate)}
-                aria-current={isToday ? "date" : undefined}
-                className={getCellClass(isToday, isSelected)}
-                onClick={() => onSelect(cellDate)}
+              <div
+                key={dateKey}
+                role="gridcell"
+                aria-selected={isSelected}
+                className="p-0.5"
               >
-                {cell.day}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+                <button
+                  type="button"
+                  data-date={dateKey}
+                  aria-label={dateKey}
+                  aria-current={isToday ? "date" : undefined}
+                  tabIndex={dateKey === tabStopKey ? 0 : -1}
+                  className={getCellClass(isToday, isSelected)}
+                  onClick={() => onSelect(cell)}
+                  onKeyDown={(event) => handleKeyDown(event, cell)}
+                >
+                  {cell.day}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }

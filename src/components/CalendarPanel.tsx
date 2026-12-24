@@ -9,18 +9,23 @@ import {
   formatDate,
   formatDateTime,
   formatMonthTitle,
+  todayFrom,
 } from "../lib/calendar";
+import type { CalendarDateParts } from "../lib/calendar";
 
 export function CalendarPanel() {
-  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
-  const now = useCurrentTime();
+  // 首屏只取一次时钟快照：实时时钟与默认选中日期共用它，
+  // 避免跨本地午夜初始化时两者分属两天（AC-4）。
+  const [bootTime] = useState<Date>(() => new Date());
+  const [selectedDate, setSelectedDate] = useState<CalendarDateParts>(() =>
+    todayFrom(bootTime),
+  );
+  const now = useCurrentTime(bootTime);
+  const today = todayFrom(now);
 
   return (
     <section className="mt-12 border-t border-rule pt-10">
-      <p className="font-mono text-xs tracking-[0.22em] text-accent uppercase">
-        Calendar
-      </p>
-      <h2 className="mt-2 text-2xl font-semibold tracking-tight">日历</h2>
+      <h2 className="text-2xl font-semibold tracking-tight">日历</h2>
 
       <div className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1">
         <span className="font-mono text-lg tabular-nums">{formatDateTime(now)}</span>
@@ -42,7 +47,7 @@ export function CalendarPanel() {
       <CalendarGrid
         viewDate={selectedDate}
         selectedDate={selectedDate}
-        today={now}
+        today={today}
         onSelect={setSelectedDate}
       />
     </section>
