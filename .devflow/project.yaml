@@ -7,7 +7,7 @@ commands:
   build: npm run build
 agents:
   build: DSH
-  design: DSH
-  review: DSH
+  design: codex
+  review: claude
 approval_required_paths: [migrations/, auth/, .github/]
 max_fix_rounds: 2
