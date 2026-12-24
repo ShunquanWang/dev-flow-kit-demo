@@ -1,11 +1,13 @@
 base_branch: main
-# 仓库没有单元测试框架（package.json 无 test 脚本），因此不配置 test；勿用占位命令。
+# 仓库没有单元测试框架（package.json 无 test 脚本），用 scripts/check-* 零依赖回归脚本作为 test。
 # install 由 orca.yaml 的 scripts.setup 负责，这里只放校验命令。
 commands:
+  test: node scripts/check-calendar.mts && node scripts/check-render.mjs && node scripts/check-a11y-tree.mjs && TZ=Pacific/Apia node scripts/check-calendar.mts && TZ=Pacific/Apia node scripts/check-render.mjs && TZ=Pacific/Apia node scripts/check-a11y-tree.mjs
   lint: npm run lint
   build: npm run build
 agents:
-  build: claude
+  build: cursor
+  design: codex
   review: codex
 approval_required_paths: [migrations/, auth/, .github/]
 max_fix_rounds: 2
