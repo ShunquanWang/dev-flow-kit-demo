@@ -24,7 +24,7 @@ npm run dev
 
 - 自动部署：改动合并（push）到 `main` 后自动触发。步骤依次为 `npm ci` → `npm run lint` → `npm run build`，全部通过后才发布 `dist/`；任何一步失败都不会发布，线上停留在上一次成功部署。
 - 手动触发：在仓库 Actions 页面选择左侧的 “Deploy to GitHub Pages”，点击右侧 “Run workflow” 并选择 `main` 分支。只有 `main` 分支的 run 会执行发布，其他分支手动触发只做校验、不部署。
-- 触发条件：`push` 到 `main` 与 `workflow_dispatch`；同一时间只保留一个 Pages 部署，新触发的 run 会取消进行中的旧 run。
+- 触发条件与并发：`push` 到 `main` 与 `workflow_dispatch`。`main` 上的发布共用 `pages` 并发组，同一时间只保留一个发布，新触发的 run 会取消进行中的旧 run；其他分支的手动触发按各自分支使用独立的并发组，只做校验、不参与排队，因此既不会取消 `main` 的发布，也不会被 `main` 的发布取消（这些 run 的发布 job 仍因分支判定被跳过）。
 
 查看结果与重跑：
 

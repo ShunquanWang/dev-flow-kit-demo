@@ -5,18 +5,22 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# 不设 workflow 级 permissions，改为按 job 最小授权：
+# build 只做只读校验（npm ci / lint / build），拿不到任何 write 权限；
+# 发布所需的写权限（pages、id-token）只授予 deploy job。
 
 concurrency:
-  group: pages
+  # main 发布共用 pages 组：新 run 取消旧 run，保证同一时间只有一个发布在跑。
+  # 非 main（手动校验）使用按 ref 区分的独立组，既不与 main 排队，也不会取消 main 发布。
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-validate-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,6 +52,9 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
