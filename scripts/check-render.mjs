@@ -77,13 +77,13 @@ check("只有一个日期进入 Tab 顺序，且只有一格 aria-selected / ari
   assert.equal(new Set(dateLabels(html)).size, 31);
 });
 
-check("Tab 停靠点跟随选中日期，占位格既不进 Tab 顺序也不带 aria-label", () => {
+check("Tab 停靠点跟随选中日期，占位格既不含按钮也不带 aria-label", () => {
   const html = render({ year: 2026, month: 11, day: 15 }, { year: 2026, month: 11, day: 15 });
   const tabStop = html.match(/aria-label="([^"]+)"[^>]*tabindex="0"/)?.[1];
 
   assert.equal(tabStop, "2026-12-15");
   // 2026-12：首 1 个 + 末尾 3 个补位格，共 35 格、31 个日期按钮。
-  assert.equal(count(html, /role="gridcell" aria-hidden="true"/g), 4);
+  assert.equal(count(html, /<div role="gridcell" aria-colindex="\d+" class="p-0.5"><\/div>/g), 4);
   assert.equal(count(html, /<button /g), 31);
 });
 

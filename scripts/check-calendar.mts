@@ -3,6 +3,8 @@
  *
  * 仓库没有单元测试框架、也不允许新增依赖，因此用 Node 内置断言做零依赖检查：
  *   node scripts/check-calendar.mts
+ * 这里直接 import TS 源码，依赖 Node 默认的类型剥离（Node ≥ 22.18），
+ * 仅作为独立检查使用，不参与 npm run build / lint。
  * 时间相关逻辑只允许在 `todayFrom` 里读本地时区，其余函数必须与本地时区无关，
  * 所以下面同时在跨日时区（Pacific/Apia）下执行验证：
  *   TZ=Pacific/Apia node scripts/check-calendar.mts
@@ -49,7 +51,7 @@ function check(name: string, run: () => void): void {
   console.log(`ok - ${name}`);
 }
 
-check("AC-9 2026-12 共 5 个语义周、31 天、12-01 落在周一起始表头的第 3 列", () => {
+check("AC-9 2026-12 共 5 个语义周、31 天、12-01 落在周一起始表头的第 2 列", () => {
   const weeks = buildMonthWeeks(2026, 11);
   assert.equal(weeks.length, 5);
   for (const week of weeks) {
@@ -62,7 +64,7 @@ check("AC-9 2026-12 共 5 个语义周、31 天、12-01 落在周一起始表头
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
     22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
   ]);
-  // 周一起始：12-01 是周二，前面恰好 1 个空占位，落在表头第 3 列。
+  // 周一起始：12-01 是周二，前面恰好 1 个空占位（零基索引 1），即表头第 2 列。
   assert.equal(dayOfWeek(2026, 11, 1), 2);
   assert.equal(cells.findIndex((cell) => cell !== null), 1);
   assert.equal(cells[1]?.day, 1);
@@ -137,7 +139,9 @@ check("todayFrom 只从实时时钟派生本地今天", () => {
   assert.deepEqual(todayFrom(lateNight), date(2026, 11, 31));
 });
 
-check("修复1 网格按周渲染真实 role=\"row\"，仅一个日期进入 Tab 顺序并支持方向键移焦", () => {
+// 注意：这里只做源码结构检查，无法证明方向键真的移动了焦点；
+// 真实焦点行为需在浏览器里实测（仓库没有可用的 DOM 测试环境）。
+check("修复1 网格按周渲染真实 role=\"row\"，仅一个日期进入 Tab 顺序（源码结构检查）", () => {
   const gridSource = readFileSync(
     new URL("../src/components/CalendarGrid.tsx", import.meta.url),
     "utf8",
