@@ -20,8 +20,8 @@
         /* 与 src/index.css @theme 一一对应的 token（实现时同一份色值） */
         --color-night: #0d0b09;
         --color-night-raised: #191612;
-        --color-night-line: #7a6f62;
-        --color-night-accent: #f97316;
+        --color-night-line: #857a6c;
+        --color-night-accent: #ea580c;
         --color-paper: #f4efe4;
 
         --font-sans: "IBM Plex Sans", "PingFang SC", "Noto Sans SC", sans-serif;
@@ -364,6 +364,11 @@
       .cell--focus-demo {
         box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
       }
+      /* 演示用：静态展示导航按钮/主按钮的 focus-visible 环（实装由 :focus-visible 自动呈现） */
+      .nav.is-focus-demo,
+      .btn-primary.is-focus-demo {
+        box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
+      }
 
       /* ---------- 原型附加：状态对照区（实装无此区块） ---------- */
       .gallery {
@@ -512,7 +517,7 @@
     <section class="gallery proto-only">
       <h2>原型附加 · token 与状态对照（实装没有这一块）</h2>
       <p class="hint">
-        左边是深色方案实际像素：正文 17.13:1，次级 8.58:1，边框 4.00:1。日期格六种状态全部静态展开，不用鼠标、不用 Tab。
+        左边是深色方案实际像素：正文 17.13:1，次级 8.58:1，边框 4.68:1。日期格六种状态全部静态展开，不用鼠标、不用 Tab。
       </p>
 
       <ul class="swatches">
@@ -526,11 +531,11 @@
         </li>
         <li>
           <span class="chip" style="background: var(--color-night-line)"></span>
-          <b>--color-night-line</b>#7a6f62 · 边框/分隔线
+          <b>--color-night-line</b>#857a6c · 边框/分隔线
         </li>
         <li>
           <span class="chip" style="background: var(--color-night-accent)"></span>
-          <b>--color-night-accent</b>#f97316 · 强调/环
+          <b>--color-night-accent</b>#ea580c · 强调/环
         </li>
         <li>
           <span class="chip" style="background: var(--color-paper)"></span>
@@ -542,19 +547,19 @@
         <div class="state">
           <div class="preview"><button type="button" class="cell">12</button></div>
           <div class="label">普通日期格</div>
-          <div class="ratio">数字 <b>17.13:1</b> · 边框 4.00:1</div>
+          <div class="ratio">数字 <b>17.13:1</b> · 边框 4.68:1</div>
         </div>
 
         <div class="state">
           <div class="preview"><button type="button" class="cell cell--hover-demo">12</button></div>
           <div class="label">普通日期格 hover</div>
-          <div class="ratio">文字/边框 <b>7.01:1</b></div>
+          <div class="ratio">文字/边框 <b>5.52:1</b></div>
         </div>
 
         <div class="state">
           <div class="preview"><button type="button" class="cell cell--today">13</button></div>
           <div class="label">今天（aria-current）</div>
-          <div class="ratio">文字/边框 <b>7.01:1</b></div>
+          <div class="ratio">文字/边框 <b>5.52:1</b></div>
         </div>
 
         <div class="state">
@@ -566,13 +571,13 @@
         <div class="state">
           <div class="preview"><button type="button" class="cell cell--selected cell--selected-today">15</button></div>
           <div class="label">选中 + 今天（外圈 accent 环）</div>
-          <div class="ratio">字 17.13:1 · 环 <b>7.01:1</b></div>
+          <div class="ratio">字 17.13:1 · 环 <b>5.52:1</b></div>
         </div>
 
         <div class="state">
           <div class="preview"><button type="button" class="cell cell--focus-demo">16</button></div>
           <div class="label">focus-visible 聚焦环</div>
-          <div class="ratio">环 2px <b>7.01:1</b> · offset 1px night</div>
+          <div class="ratio">环 2px <b>5.52:1</b> · offset 1px night</div>
         </div>
 
         <div class="state">
@@ -588,7 +593,7 @@
             <button type="button" class="btn-primary is-hover">Count is 0</button>
           </div>
           <div class="label">主按钮 hover</div>
-          <div class="ratio">night on accent <b>7.01:1</b></div>
+          <div class="ratio">night on accent <b>5.52:1</b></div>
         </div>
 
         <div class="state">
@@ -597,7 +602,16 @@
             <button type="button" class="nav is-hover">下一日</button>
           </div>
           <div class="label">导航按钮 / hover</div>
-          <div class="ratio">边框 4.00:1 → <b>7.01:1</b></div>
+          <div class="ratio">边框 4.68:1 → <b>5.52:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview">
+            <button type="button" class="nav is-focus-demo">上一日</button>
+            <button type="button" class="btn-primary is-focus-demo">Count is 0</button>
+          </div>
+          <div class="label">按钮 focus-visible（导航 / 主按钮）</div>
+          <div class="ratio">环 2px <b>5.52:1</b> · offset 1px night · 与日期格一致</div>
         </div>
 
         <div class="state">
@@ -615,7 +629,7 @@
             <div style="width: 100%">
               <div class="label">日历区块分隔线 border-night-line</div>
               <div class="rule"></div>
-              <div class="ratio">night-line on night <b>4.00:1</b>（≥3）</div>
+              <div class="ratio">night-line on night <b>4.68:1</b>（≥3）</div>
             </div>
           </div>
         </div>
