@@ -24,8 +24,8 @@ npm run dev
 
 - 自动部署：改动合并（push）到 `main` 后自动触发。步骤依次为 `npm ci` → `npm run lint` → `npm run build`，全部通过后才发布 `dist/`；任何一步失败都不会发布，线上停留在上一次成功部署。
 - 手动触发：在仓库 Actions 页面选择左侧的 “Deploy to GitHub Pages”，点击右侧 “Run workflow” 并选择 `main` 分支。只有 ref 大小写严格等于 `refs/heads/main` 的 run 会执行发布，其他分支手动触发只做校验、不部署。
-- 触发条件与分支门禁：`push` 到 `main` 与 `workflow_dispatch`。`build` job 用 shell 的 `[ "$GITHUB_REF" = "refs/heads/main" ]` 做**大小写敏感**比较，把结果写入 job output，`deploy` job 只在该 output 为 `true` 时执行；因此 `refs/heads/MAIN` 之类的 ref 不会被当作 `main`，既不会闯入发布组，也不会通过 deploy 门禁。
-- 并发：发布并发组 `pages` 只挂在 `deploy` job 上（`cancel-in-progress: true`），同一时间只保留一个发布，新触发的 main 部署会取消进行中的旧部署；非 main 的 run 的 `deploy` job 被门禁跳过，不会进入 `pages` 组，因此不会取消 `main` 的发布，也不会被 `main` 的发布取消。
+- 触发条件与分支门禁：`push` 到 `main` 与 `workflow_dispatch`。`build` job 用 shell 的 `[ "$GITHUB_REF" = "refs/heads/main" ]` 做**大小写敏感**比较，把结果写入 job output，`deploy` job 只在该 output 为 `true` 时执行；因此 `refs/heads/MAIN` 之类的 ref 不会被当作 `main`，也绝不会通过 deploy 门禁。`on.push.branches: [main]` 的分支名匹配同样区分大小写（glob 字符类把 `a-z` 与 `A-Z` 分开定义），所以推到 `MAIN` 分支不会触发本 workflow，`MAIN` 只可能通过手动 `workflow_dispatch` 选到。
+- 并发：并发锁挂在 **workflow 级**（`concurrency` 在 run 入队时立即生效），同一 `main` 的连续 push 不会并行构建——新 run 入队时直接取消仍在跑的旧 run（`cancel-in-progress: true`），只有最新一次 `main` 提交会走到发布，不会出现旧提交晚完成再把新版本覆盖回去。GitHub 官方文档说明并发组名称**大小写不敏感**（`prod` 与 `Prod` 视为同一组），所以组名不拼 `github.ref`，改为按事件区分：`push` 固定使用 `deploy-pages-main` 组；`workflow_dispatch` 可以是任意分支（含 `MAIN`），每次 run 用 `run_id` 生成独有组名，既不与 `deploy-pages-main` 同组，也不会取消 `main` 的部署、不会被 `main` 的部署取消。`deploy` job 另保留 job 级 `pages` 组（`cancel-in-progress: true`）作为发布阶段的第二把锁：只有通过门禁的 `main` run 才会走到 `deploy`，因此该组里同一时刻最多只有一个发布在跑。
 
 查看结果与重跑：
 
