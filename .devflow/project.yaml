@@ -1,6 +1,7 @@
 base_branch: main
+# 仓库没有单元测试框架（package.json 无 test 脚本），因此不配置 test；勿用占位命令。
+# install 由 orca.yaml 的 scripts.setup 负责，这里只放校验命令。
 commands:
-  install: npm install
   lint: npm run lint
   build: npm run build
 agents:
