@@ -20,7 +20,7 @@ interface CalendarGridProps {
 }
 
 const BASE_CELL_CLASS =
-  "flex h-10 w-full items-center justify-center border font-mono text-sm transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-paper focus-visible:outline-none";
+  "flex h-10 w-full items-center justify-center border font-mono text-sm transition focus-visible:ring-2 focus-visible:ring-night-accent focus-visible:ring-offset-1 focus-visible:ring-offset-night focus-visible:outline-none";
 
 /**
  * 网格列数固定为 7，与表头的 7 个星期列一一对应。
@@ -40,15 +40,15 @@ const ARROW_DELTAS: Record<string, number> = {
 function getCellClass(isToday: boolean, isSelected: boolean): string {
   if (isSelected) {
     return isToday
-      ? `${BASE_CELL_CLASS} border-ink bg-ink text-paper ring-2 ring-accent ring-offset-2 ring-offset-paper`
-      : `${BASE_CELL_CLASS} border-ink bg-ink text-paper`;
+      ? `${BASE_CELL_CLASS} border-paper bg-paper text-night ring-2 ring-night-accent ring-offset-2 ring-offset-night`
+      : `${BASE_CELL_CLASS} border-paper bg-paper text-night`;
   }
 
   if (isToday) {
-    return `${BASE_CELL_CLASS} border-accent text-accent`;
+    return `${BASE_CELL_CLASS} border-night-accent text-night-accent`;
   }
 
-  return `${BASE_CELL_CLASS} border-rule text-ink hover:border-accent hover:text-accent`;
+  return `${BASE_CELL_CLASS} border-night-line text-paper hover:border-night-accent hover:text-night-accent`;
 }
 
 export function CalendarGrid({
@@ -128,7 +128,7 @@ export function CalendarGrid({
             role="columnheader"
             aria-colindex={columnIndex + 1}
             aria-label={`星期${label}`}
-            className="flex h-8 items-center justify-center font-mono text-xs text-ink/55"
+            className="flex h-8 items-center justify-center font-mono text-xs text-paper/70"
           >
             {label}
           </div>

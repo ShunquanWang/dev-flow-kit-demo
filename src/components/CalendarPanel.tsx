@@ -24,12 +24,12 @@ export function CalendarPanel() {
   const today = todayFrom(now);
 
   return (
-    <section className="mt-12 border-t border-rule pt-10">
+    <section className="mt-12 border-t border-night-line pt-10">
       <h2 className="text-2xl font-semibold tracking-tight">日历</h2>
 
       <div className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1">
         <span className="font-mono text-lg tabular-nums">{formatDateTime(now)}</span>
-        <span className="font-mono text-xs text-ink/55">
+        <span className="font-mono text-xs text-paper/70">
           选中日期：{formatDate(selectedDate)}
         </span>
       </div>

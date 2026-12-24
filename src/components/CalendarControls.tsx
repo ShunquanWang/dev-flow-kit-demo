@@ -13,7 +13,7 @@ interface NavItem {
 }
 
 const BUTTON_CLASS =
-  "border border-rule px-3 py-1.5 font-mono text-xs transition hover:border-accent hover:text-accent";
+  "border border-night-line px-3 py-1.5 font-mono text-xs transition hover:border-night-accent hover:text-night-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-night-accent focus-visible:ring-offset-1 focus-visible:ring-offset-night";
 
 export function CalendarControls({
   onPrevYear,
