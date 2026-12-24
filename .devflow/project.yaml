@@ -6,7 +6,8 @@ commands:
   lint: npm run lint
   build: npm run build
 agents:
-  build: claude
+  build: cursor
+  design: codex
   review: codex
 approval_required_paths: [migrations/, auth/, .github/]
 max_fix_rounds: 2
