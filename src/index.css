@@ -7,17 +7,22 @@
   --color-paper: #f4efe4;
   --color-rule: #d8d0c2;
   --color-accent: #c2410c;
+  --color-night: #0d0b09;
+  --color-night-raised: #191612;
+  --color-night-line: #857a6c;
+  --color-night-accent: #ea580c;
 }
 
 html,
 body,
 #root {
   min-height: 100%;
+  background: var(--color-night);
 }
 
 body {
   margin: 0;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--color-night);
+  color: var(--color-paper);
   font-family: var(--font-sans);
 }
