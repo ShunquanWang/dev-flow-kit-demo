@@ -8,22 +8,35 @@ on:
 # 不设 workflow 级 permissions，改为按 job 最小授权：
 # build 只做只读校验（npm ci / lint / build），拿不到任何 write 权限；
 # 发布所需的写权限（pages、id-token）只授予 deploy job。
-
-concurrency:
-  # main 发布共用 pages 组：新 run 取消旧 run，保证同一时间只有一个发布在跑。
-  # 非 main（手动校验）使用按 ref 区分的独立组，既不与 main 排队，也不会取消 main 发布。
-  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-validate-{0}', github.ref) }}
-  cancel-in-progress: true
+#
+# 也不在 workflow 级设 concurrency：GitHub Actions 表达式的字符串比较不区分大小写，
+# 用 github.ref == 'refs/heads/main' 判断会把 refs/heads/MAIN 误认成 main。
+# 因此分支门禁改由 build job 用 shell 的 [ ] 严格比较（大小写敏感）写入 job output，
+# 发布并发组则下放到只在 main 上运行的 deploy job。
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      # 仅当 ref 大小写严格等于 refs/heads/main 时为 true，作为 deploy 的唯一门禁。
+      publish: ${{ steps.gate.outputs.publish }}
     permissions:
       contents: read
       pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Decide whether this ref may publish
+        id: gate
+        # shell 的 [ ] 字符串比较区分大小写：refs/heads/MAIN 不会等于 refs/heads/main。
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "非 main 分支（$GITHUB_REF），只做校验，不发布。"
+          fi
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -50,11 +63,18 @@ jobs:
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    # 门禁只看 build 用大小写敏感比较算出的 output，不再用表达式比较 ref 字符串。
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
+    # 发布并发组只挂在 deploy job 上：被门禁挡住（非 main，含 MAIN 之类）的 run
+    # 不会执行 deploy，因而不会进入 pages 组、不会取消 main 的发布；
+    # 只有真正要发布的 main 部署才进入该组，并取消进行中的旧部署。
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
