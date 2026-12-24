@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>REQ-9 深色画布 · 静态原型</title>
+    <!--
+      REQ-9 首页背景优化 · 可过稿的静态原型
+      ---------------------------------------------------------------
+      单文件、零依赖、零外部请求（不加载 Google Fonts，字形按系统字体回退）。
+      双击即可打开，不需要 npm run dev。只用于"看颜色"，不是实现：
+      1) 上半部分按 src/ 现有结构与尺寸逐项复刻首页，只把颜色换成深色方案；
+      2) 日历可交互（点选、6 个导航按钮、方向键 / Home / End、单 Tab 停靠点）；
+      3) 页面最下方"状态对照"与顶部说明条是原型附加物，实装中不存在，
+         点顶部"隐藏原型说明"可关掉它们，得到干净的首页效果。
+      真实类名映射见 docs/req/9/design.md §3。
+    -->
+    <style>
+      :root {
+        /* 与 src/index.css @theme 一一对应的 token（实现时同一份色值） */
+        --color-night: #0d0b09;
+        --color-night-raised: #191612;
+        --color-night-line: #7a6f62;
+        --color-night-accent: #f97316;
+        --color-paper: #f4efe4;
+
+        --font-sans: "IBM Plex Sans", "PingFang SC", "Noto Sans SC", sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+        /* text-paper/70：与 Tailwind v4 的 /70 修饰符等价，
+           UI 实测合成色 #afaba2（on night）/ #b2aea5（on night-raised）。 */
+        --color-paper-70: color-mix(in srgb, var(--color-paper) 70%, transparent);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      /* body { background: var(--color-night); color: var(--color-paper) } */
+      html,
+      body {
+        margin: 0;
+        background: var(--color-night);
+        color: var(--color-paper);
+        font-family: var(--font-sans);
+      }
+
+      /* ---------- 原型附加：顶部说明条（实装无此元素） ---------- */
+      .proto-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        padding: 0.5rem 1.5rem;
+        border-bottom: 1px dashed var(--color-night-line);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        color: var(--color-paper-70);
+      }
+      .proto-bar strong {
+        color: var(--color-night-accent);
+        font-weight: 500;
+      }
+      .proto-bar button {
+        margin-left: auto;
+        padding: 0.25rem 0.5rem;
+        border: 1px solid var(--color-night-line);
+        background: transparent;
+        color: var(--color-paper);
+        font: inherit;
+        cursor: pointer;
+      }
+      .proto-bar button:hover {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+      html.proto-clean .proto-bar {
+        display: none;
+      }
+      html.proto-clean .proto-only {
+        display: none;
+      }
+
+      /* ---------- main: mx-auto flex min-h-svh max-w-3xl flex-col justify-center px-6 py-16 ---------- */
+      .page {
+        margin: 0 auto;
+        display: flex;
+        min-height: 100svh;
+        max-width: 48rem;
+        flex-direction: column;
+        justify-content: center;
+        padding: 4rem 1.5rem;
+      }
+
+      /* p.font-mono text-xs tracking-[0.22em] text-night-accent uppercase */
+      .eyebrow {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--color-night-accent);
+      }
+
+      /* h1.mt-4 text-4xl font-semibold tracking-tight sm:text-5xl */
+      .title {
+        margin: 1rem 0 0;
+        font-size: 2.25rem;
+        line-height: 2.5rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+      @media (min-width: 40rem) {
+        .title {
+          font-size: 3rem;
+          line-height: 1;
+        }
+      }
+
+      /* p.mt-4 max-w-xl text-base leading-7 text-paper/70 */
+      .lede {
+        margin: 1rem 0 0;
+        max-width: 36rem;
+        font-size: 1rem;
+        line-height: 1.75rem;
+        color: var(--color-paper-70);
+      }
+      .lede code {
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+      }
+
+      /* ul.mt-10 grid gap-3 sm:grid-cols-2 */
+      .stack {
+        margin: 2.5rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.75rem;
+      }
+      @media (min-width: 40rem) {
+        .stack {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* li.flex items-baseline justify-between border border-night-line bg-night-raised px-4 py-3 */
+      .stack li {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        border: 1px solid var(--color-night-line);
+        background: var(--color-night-raised);
+        padding: 0.75rem 1rem;
+      }
+      .stack .name {
+        font-weight: 500;
+      }
+      /* span.font-mono text-xs text-paper/70 */
+      .stack .detail {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+
+      /* button.mt-10 w-fit border border-paper bg-paper px-4 py-2 font-mono text-sm text-night
+                transition hover:bg-night-accent hover:border-night-accent hover:text-night */
+      .btn-primary {
+        margin-top: 2.5rem;
+        width: fit-content;
+        border: 1px solid var(--color-paper);
+        background: var(--color-paper);
+        color: var(--color-night);
+        padding: 0.5rem 1rem;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+        transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .btn-primary:hover,
+      .btn-primary.is-hover {
+        background: var(--color-night-accent);
+        border-color: var(--color-night-accent);
+        color: var(--color-night);
+      }
+
+      /* section.mt-12 border-t border-night-line pt-10 */
+      .calendar {
+        margin-top: 3rem;
+        border-top: 1px solid var(--color-night-line);
+        padding-top: 2.5rem;
+      }
+      /* h2.text-2xl font-semibold tracking-tight */
+      .calendar h2 {
+        margin: 0;
+        font-size: 1.5rem;
+        line-height: 2rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+
+      /* div.mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 */
+      .cal-meta {
+        margin-top: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 1.5rem;
+        row-gap: 0.25rem;
+      }
+      /* span.font-mono text-lg tabular-nums */
+      .clock {
+        font-family: var(--font-mono);
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+        font-variant-numeric: tabular-nums;
+      }
+      /* span.font-mono text-xs text-paper/70 */
+      .selected-line {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+
+      /* div.mt-6 flex flex-wrap gap-2 */
+      .controls {
+        margin-top: 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      /* button.border border-night-line px-3 py-1.5 font-mono text-xs
+                transition hover:border-night-accent hover:text-night-accent */
+      .nav {
+        border: 1px solid var(--color-night-line);
+        background: transparent;
+        color: inherit;
+        padding: 0.375rem 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        cursor: pointer;
+        transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .nav:hover,
+      .nav.is-hover {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+
+      /* p.mt-6 font-mono text-sm */
+      .month-title {
+        margin: 1.5rem 0 0;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+      }
+
+      /* div.mt-4 max-w-md role="grid" */
+      .grid {
+        margin-top: 1rem;
+        max-width: 28rem;
+      }
+      /* div.grid grid-cols-7 gap-1 / div.mt-1 grid grid-cols-7 gap-1 */
+      .row {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 0.25rem;
+      }
+      .row + .row,
+      .row--head + .row {
+        margin-top: 0.25rem;
+      }
+      /* div.flex h-8 items-center justify-center font-mono text-xs text-paper/70 */
+      .weekday {
+        display: flex;
+        height: 2rem;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+      /* 格子外层 div.p-0.5 */
+      .cell-holder {
+        padding: 0.125rem;
+      }
+
+      /* button.flex h-10 w-full items-center justify-center border font-mono text-sm transition
+                border-night-line text-paper hover:border-night-accent hover:text-night-accent
+                focus-visible:ring-2 focus-visible:ring-night-accent
+                focus-visible:ring-offset-1 focus-visible:ring-offset-night focus-visible:outline-none */
+      .cell {
+        display: flex;
+        height: 2.5rem;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--color-night-line);
+        background: transparent;
+        color: var(--color-paper);
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+        transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .cell:hover {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+      /* 今天：border-night-accent text-night-accent（现状无 hover 态，这里同样不给） */
+      .cell--today {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+      /* 选中：border-paper bg-paper text-night */
+      .cell--selected {
+        border-color: var(--color-paper);
+        background: var(--color-paper);
+        color: var(--color-night);
+      }
+      .cell--selected:hover {
+        border-color: var(--color-paper);
+        color: var(--color-night);
+      }
+      /* 选中且今天：ring-2 ring-night-accent ring-offset-2 ring-offset-night */
+      .cell--selected-today {
+        border-color: var(--color-paper);
+        background: var(--color-paper);
+        color: var(--color-night);
+        box-shadow: 0 0 0 2px var(--color-night), 0 0 0 4px var(--color-night-accent);
+      }
+      /* 焦点环：ring-offset-1 + ring-2 */
+      .cell:focus-visible,
+      .nav:focus-visible,
+      .btn-primary:focus-visible,
+      .proto-bar button:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
+      }
+      /* 选中且今天同时获得焦点：offset 按 focus-visible 的 1px 收紧（与实装一致） */
+      .cell--selected-today:focus-visible {
+        box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
+      }
+      /* 演示用：静态展示 hover 态（实装无此类） */
+      .cell--hover-demo {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+      .cell--focus-demo {
+        box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
+      }
+
+      /* ---------- 原型附加：状态对照区（实装无此区块） ---------- */
+      .gallery {
+        max-width: 48rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.5rem 4rem;
+        border-top: 1px dashed var(--color-night-line);
+      }
+      .gallery h2 {
+        margin: 0 0 0.5rem;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+        color: var(--color-paper);
+      }
+      .gallery .hint {
+        margin: 0 0 1.5rem;
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        color: var(--color-paper-70);
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: 0.5rem;
+        margin: 0 0 2rem;
+        padding: 0;
+        list-style: none;
+      }
+      .swatches li {
+        border: 1px solid var(--color-night-line);
+        padding: 0.5rem 0.625rem;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+      .swatches .chip {
+        display: block;
+        height: 1.25rem;
+        margin-bottom: 0.375rem;
+        border: 1px solid rgb(255 255 255 / 0.08);
+      }
+      .swatches b {
+        display: block;
+        font-weight: 500;
+        color: var(--color-paper);
+      }
+
+      .states {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+        gap: 1rem;
+      }
+      .state {
+        border: 1px solid var(--color-night-line);
+        padding: 0.75rem;
+      }
+      .state .preview {
+        min-height: 3.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+      .state .preview .cell {
+        width: 2.5rem;
+      }
+      .state .label {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        line-height: 1rem;
+        color: var(--color-paper);
+      }
+      .state .ratio {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+      .state .ratio b {
+        color: var(--color-night-accent);
+        font-weight: 500;
+      }
+      .state .rule {
+        height: 1px;
+        width: 100%;
+        background: var(--color-night-line);
+        margin: 0.75rem 0;
+      }
+      .state .raised {
+        background: var(--color-night-raised);
+        border: 1px solid var(--color-night-line);
+        padding: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-bar">
+      <span><strong>REQ-9 静态原型</strong> · 整页深色画布 · 只换颜色 · 页面下方虚线段与说明条是原型附加，实装没有</span>
+      <button type="button" id="clean-toggle">隐藏原型说明</button>
+    </div>
+
+    <main class="page">
+      <p class="eyebrow">Frontend starter</p>
+      <h1 class="title">React + TypeScript + Tailwind + Vite</h1>
+      <p class="lede">
+        项目已初始化。编辑 <code>src/App.tsx</code> 后保存，即可看到热更新。
+      </p>
+
+      <ul class="stack">
+        <li><span class="name">React</span><span class="detail">19</span></li>
+        <li><span class="name">TypeScript</span><span class="detail">strict</span></li>
+        <li><span class="name">Tailwind CSS</span><span class="detail">v4</span></li>
+        <li><span class="name">Vite</span><span class="detail">dev server</span></li>
+      </ul>
+
+      <button type="button" class="btn-primary" id="count-btn">
+        Count is <span id="count">0</span>
+      </button>
+
+      <section class="calendar" aria-labelledby="calendar-heading">
+        <h2 id="calendar-heading">日历</h2>
+
+        <div class="cal-meta">
+          <span class="clock" id="clock">0000-00-00 00:00:00</span>
+          <span class="selected-line" id="selected-line">选中日期：0000-00-00</span>
+        </div>
+
+        <div class="controls">
+          <button type="button" class="nav" data-action="prev-year" aria-label="上一年">上一年</button>
+          <button type="button" class="nav" data-action="next-year" aria-label="下一年">下一年</button>
+          <button type="button" class="nav" data-action="prev-month" aria-label="上一月">上一月</button>
+          <button type="button" class="nav" data-action="next-month" aria-label="下一月">下一月</button>
+          <button type="button" class="nav" data-action="prev-day" aria-label="上一日">上一日</button>
+          <button type="button" class="nav" data-action="next-day" aria-label="下一日">下一日</button>
+        </div>
+
+        <p class="month-title" id="month-title"></p>
+
+        <div class="grid" role="grid" id="grid" aria-label="日历" aria-colcount="7"></div>
+      </section>
+    </main>
+
+    <section class="gallery proto-only">
+      <h2>原型附加 · token 与状态对照（实装没有这一块）</h2>
+      <p class="hint">
+        左边是深色方案实际像素：正文 17.13:1，次级 8.58:1，边框 4.00:1。日期格六种状态全部静态展开，不用鼠标、不用 Tab。
+      </p>
+
+      <ul class="swatches">
+        <li>
+          <span class="chip" style="background: var(--color-night)"></span>
+          <b>--color-night</b>#0d0b09 · 画布
+        </li>
+        <li>
+          <span class="chip" style="background: var(--color-night-raised)"></span>
+          <b>--color-night-raised</b>#191612 · 卡片
+        </li>
+        <li>
+          <span class="chip" style="background: var(--color-night-line)"></span>
+          <b>--color-night-line</b>#7a6f62 · 边框/分隔线
+        </li>
+        <li>
+          <span class="chip" style="background: var(--color-night-accent)"></span>
+          <b>--color-night-accent</b>#f97316 · 强调/环
+        </li>
+        <li>
+          <span class="chip" style="background: var(--color-paper)"></span>
+          <b>--color-paper</b>#f4efe4 · 前景/反色块
+        </li>
+      </ul>
+
+      <div class="states">
+        <div class="state">
+          <div class="preview"><button type="button" class="cell">12</button></div>
+          <div class="label">普通日期格</div>
+          <div class="ratio">数字 <b>17.13:1</b> · 边框 4.00:1</div>
+        </div>
+
+        <div class="state">
+          <div class="preview"><button type="button" class="cell cell--hover-demo">12</button></div>
+          <div class="label">普通日期格 hover</div>
+          <div class="ratio">文字/边框 <b>7.01:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview"><button type="button" class="cell cell--today">13</button></div>
+          <div class="label">今天（aria-current）</div>
+          <div class="ratio">文字/边框 <b>7.01:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview"><button type="button" class="cell cell--selected">14</button></div>
+          <div class="label">选中（aria-selected）</div>
+          <div class="ratio">反色字 <b>17.13:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview"><button type="button" class="cell cell--selected cell--selected-today">15</button></div>
+          <div class="label">选中 + 今天（外圈 accent 环）</div>
+          <div class="ratio">字 17.13:1 · 环 <b>7.01:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview"><button type="button" class="cell cell--focus-demo">16</button></div>
+          <div class="label">focus-visible 聚焦环</div>
+          <div class="ratio">环 2px <b>7.01:1</b> · offset 1px night</div>
+        </div>
+
+        <div class="state">
+          <div class="preview">
+            <button type="button" class="btn-primary">Count is 0</button>
+          </div>
+          <div class="label">主按钮</div>
+          <div class="ratio">night on paper <b>17.13:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview">
+            <button type="button" class="btn-primary is-hover">Count is 0</button>
+          </div>
+          <div class="label">主按钮 hover</div>
+          <div class="ratio">night on accent <b>7.01:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview">
+            <button type="button" class="nav">上一日</button>
+            <button type="button" class="nav is-hover">下一日</button>
+          </div>
+          <div class="label">导航按钮 / hover</div>
+          <div class="ratio">边框 4.00:1 → <b>7.01:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview">
+            <div class="raised" style="width: 100%">
+              <span class="detail" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--color-paper-70)">卡片右侧说明 strict</span>
+            </div>
+          </div>
+          <div class="label">次级文字 on 卡片</div>
+          <div class="ratio">paper/70 on raised <b>8.15:1</b></div>
+        </div>
+
+        <div class="state">
+          <div class="preview" style="align-items: stretch">
+            <div style="width: 100%">
+              <div class="label">日历区块分隔线 border-night-line</div>
+              <div class="rule"></div>
+              <div class="ratio">night-line on night <b>4.00:1</b>（≥3）</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="state">
+          <div class="preview" style="align-items: stretch">
+            <div style="width: 100%">
+              <div class="label">paper/70 正文段落</div>
+              <p style="margin: 0.25rem 0 0; font-size: 0.875rem; line-height: 1.5rem; color: var(--color-paper-70)">
+                项目已初始化。编辑 src/App.tsx 后保存，即可看到热更新。
+              </p>
+              <div class="ratio" style="margin-top: 0.5rem">paper/70 on night <b>8.58:1</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
+
+        const today = (function () {
+          const now = new Date();
+          return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
+        })();
+
+        let selected = { year: today.year, month: today.month, day: today.day };
+        let pendingFocus = null;
+        let count = 0;
+
+        function pad(value, length) {
+          return String(value).padStart(length, "0");
+        }
+
+        function daysInMonth(year, month) {
+          return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        }
+
+        // 周一起始：0 = 周一 … 6 = 周日
+        function mondayIndex(year, month, day) {
+          return (new Date(Date.UTC(year, month, day)).getUTCDay() + 6) % 7;
+        }
+
+        function dateKey(date) {
+          return (
+            pad(date.year, 4) + "-" + pad(date.month + 1, 2) + "-" + pad(date.day, 2)
+          );
+        }
+
+        function isSameDay(a, b) {
+          return a.year === b.year && a.month === b.month && a.day === b.day;
+        }
+
+        function clampDay(year, month, day) {
+          return Math.min(day, daysInMonth(year, month));
+        }
+
+        function addDays(date, delta) {
+          const step = delta > 0 ? 1 : -1;
+          let year = date.year;
+          let month = date.month;
+          let day = date.day;
+
+          for (let i = 0; i < Math.abs(delta); i += 1) {
+            day += step;
+            if (day < 1) {
+              month -= 1;
+              if (month < 0) {
+                month = 11;
+                year -= 1;
+              }
+              day = daysInMonth(year, month);
+            } else if (day > daysInMonth(year, month)) {
+              month += 1;
+              if (month > 11) {
+                month = 0;
+                year += 1;
+              }
+              day = 1;
+            }
+          }
+
+          return { year: year, month: month, day: day };
+        }
+
+        function addMonths(date, delta) {
+          const index = date.year * 12 + date.month + delta;
+          const year = Math.floor(index / 12);
+          const month = ((index % 12) + 12) % 12;
+          return { year: year, month: month, day: clampDay(year, month, date.day) };
+        }
+
+        function addYears(date, delta) {
+          const year = date.year + delta;
+          return { year: year, month: date.month, day: clampDay(year, date.month, date.day) };
+        }
+
+        const grid = document.getElementById("grid");
+        const monthTitle = document.getElementById("month-title");
+        const selectedLine = document.getElementById("selected-line");
+
+        // 与实装一致：点选/方向键移动后焦点留在被选中的日期格上。
+        // 原型每次整格重绘会销毁按钮，所以显式把焦点还给新格。
+        function select(date, keepFocus) {
+          if (keepFocus) pendingFocus = date;
+          selected = date;
+          render();
+        }
+
+        function onKeyDown(event, date) {
+          let target = null;
+
+          if (event.key === "ArrowLeft") target = addDays(date, -1);
+          else if (event.key === "ArrowRight") target = addDays(date, 1);
+          else if (event.key === "ArrowUp") target = addDays(date, -7);
+          else if (event.key === "ArrowDown") target = addDays(date, 7);
+          else if (event.key === "Home") target = { year: date.year, month: date.month, day: 1 };
+          else if (event.key === "End")
+            target = { year: date.year, month: date.month, day: daysInMonth(date.year, date.month) };
+
+          if (!target) return;
+
+          event.preventDefault();
+          select(target, true);
+        }
+
+        function buildWeeks(date) {
+          const total = daysInMonth(date.year, date.month);
+          const leading = mondayIndex(date.year, date.month, 1);
+          const cells = [];
+
+          for (let i = 0; i < leading; i += 1) cells.push(null);
+          for (let day = 1; day <= total; day += 1)
+            cells.push({ year: date.year, month: date.month, day: day });
+          while (cells.length % 7 !== 0) cells.push(null);
+
+          const weeks = [];
+          for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+          return weeks;
+        }
+
+        function render() {
+          const tabStopKey = dateKey(selected);
+          const weeks = buildWeeks(selected);
+
+          grid.setAttribute("aria-label", selected.year + " 年 " + (selected.month + 1) + " 月日历");
+          grid.replaceChildren();
+
+          const headRow = document.createElement("div");
+          headRow.className = "row row--head";
+          headRow.setAttribute("role", "row");
+
+          WEEK_LABELS.forEach(function (label, columnIndex) {
+            const cell = document.createElement("div");
+            cell.className = "weekday";
+            cell.setAttribute("role", "columnheader");
+            cell.setAttribute("aria-colindex", String(columnIndex + 1));
+            cell.setAttribute("aria-label", "星期" + label);
+            cell.textContent = label;
+            headRow.append(cell);
+          });
+          grid.append(headRow);
+
+          weeks.forEach(function (week) {
+            const row = document.createElement("div");
+            row.className = "row";
+            row.setAttribute("role", "row");
+
+            week.forEach(function (cell, columnIndex) {
+              const holder = document.createElement("div");
+              holder.className = "cell-holder";
+              holder.setAttribute("role", "gridcell");
+              holder.setAttribute("aria-colindex", String(columnIndex + 1));
+
+              if (!cell) {
+                row.append(holder);
+                return;
+              }
+
+              const key = dateKey(cell);
+              const isToday = isSameDay(cell, today);
+              const isSelected = isSameDay(cell, selected);
+              let className = "cell";
+
+              if (isToday) className += " cell--today";
+              if (isSelected) className += " cell--selected";
+              if (isToday && isSelected) className += " cell--selected-today";
+
+              holder.setAttribute("aria-selected", String(isSelected));
+
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = className;
+              button.dataset.date = key;
+              button.textContent = String(cell.day);
+              button.setAttribute("aria-label", key);
+              if (isToday) button.setAttribute("aria-current", "date");
+              button.tabIndex = key === tabStopKey ? 0 : -1;
+              button.addEventListener("click", function () {
+                select(cell, true);
+              });
+              button.addEventListener("keydown", function (event) {
+                onKeyDown(event, cell);
+              });
+
+              holder.append(button);
+              row.append(holder);
+            });
+
+            grid.append(row);
+          });
+
+          monthTitle.textContent = selected.year + " 年 " + (selected.month + 1) + " 月";
+          selectedLine.textContent = "选中日期：" + tabStopKey;
+
+          if (pendingFocus) {
+            const focusKey = dateKey(pendingFocus);
+            pendingFocus = null;
+            const target = grid.querySelector('button[data-date="' + focusKey + '"]');
+            if (target) target.focus();
+          }
+        }
+
+        const ACTIONS = {
+          "prev-year": function () {
+            return addYears(selected, -1);
+          },
+          "next-year": function () {
+            return addYears(selected, 1);
+          },
+          "prev-month": function () {
+            return addMonths(selected, -1);
+          },
+          "next-month": function () {
+            return addMonths(selected, 1);
+          },
+          "prev-day": function () {
+            return addDays(selected, -1);
+          },
+          "next-day": function () {
+            return addDays(selected, 1);
+          },
+        };
+
+        document.querySelectorAll(".nav[data-action]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            const action = ACTIONS[button.dataset.action];
+            if (action) select(action());
+          });
+        });
+
+        document.getElementById("count-btn").addEventListener("click", function () {
+          count += 1;
+          document.getElementById("count").textContent = String(count);
+        });
+
+        document.getElementById("clean-toggle").addEventListener("click", function () {
+          document.documentElement.classList.toggle("proto-clean");
+          this.textContent = document.documentElement.classList.contains("proto-clean")
+            ? "显示原型说明"
+            : "隐藏原型说明";
+        });
+
+        function tick() {
+          const now = new Date();
+          document.getElementById("clock").textContent =
+            pad(now.getFullYear(), 4) +
+            "-" +
+            pad(now.getMonth() + 1, 2) +
+            "-" +
+            pad(now.getDate(), 2) +
+            " " +
+            pad(now.getHours(), 2) +
+            ":" +
+            pad(now.getMinutes(), 2) +
+            ":" +
+            pad(now.getSeconds(), 2);
+        }
+
+        tick();
+        setInterval(tick, 1000);
+        render();
+      })();
+    </script>
+  </body>
+</html>
