@@ -1,2 +1,3 @@
-# 当前仓库没有依赖需要安装，因此未定义 scripts.setup；引入依赖后在此补充。
+scripts:
+  setup: npm install
 setupAgentStartupPolicy: wait-for-setup

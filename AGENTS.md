@@ -1,13 +1,29 @@
 # AGENTS.md
 
 ## 目录结构
-- `README.md`：项目说明（Demo project for the development workflow kit）。
-- `.devflow/project.yaml`：devflow 流程配置。
+- `README.md`：项目说明与常用命令。
+- `AGENTS.md`：给编码代理看的仓库结构、约束与验证方式。
+- `.devflow/project.yaml`：devflow 流程配置与验证命令。
 - `orca.yaml`：Orca worktree / agent 配置。
+- `index.html`：Vite 入口 HTML。
+- `vite.config.ts`：Vite 配置，启用 React 与 Tailwind CSS 插件。
+- `tsconfig.json`、`tsconfig.app.json`、`tsconfig.node.json`：TypeScript 工程配置。
+- `.oxlintrc.json`：oxlint 规则。
+- `src/main.tsx`：React 应用入口。
+- `src/App.tsx`：根组件。
+- `src/index.css`：Tailwind CSS 入口与主题 token。
+- `public/`：静态资源。
 
 ## 架构约束
-当前仓库只有说明与流程配置文件，没有业务代码，没有可从代码中确认的架构约束。
+- 前端栈固定为 React + TypeScript + Tailwind CSS + Vite。
+- 样式优先使用 Tailwind 工具类；主题色和字体通过 `src/index.css` 的 `@theme` 扩展。
+- 不要引入与上述技术栈无关的 UI 框架，除非需求明确要求。
 
 ## 测试方式
-仓库没有源代码、构建配置、CI 配置或依赖清单，test/lint/build 命令都不存在，
-`.devflow/project.yaml` 的 `commands` 为空。新增代码和命令后请同步补充 `project.yaml` 与本文件。
+- 安装依赖：`npm install`
+- 本地开发：`npm run dev`
+- 类型检查与构建：`npm run build`
+- 代码检查：`npm run lint`
+- 构建预览：`npm run preview`
+
+仓库目前没有独立单元测试框架。验证改动时至少运行 `npm run lint` 和 `npm run build`。

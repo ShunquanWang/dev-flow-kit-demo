@@ -1,7 +1,8 @@
 base_branch: main
-# 当前仓库只有 README.md，没有 test/lint/build 配置或可运行命令，故 commands 为空。
-# 引入代码和 CI 后再补充真实命令，不要用 true 之类占位。
-commands: {}
+commands:
+  install: npm install
+  lint: npm run lint
+  build: npm run build
 agents:
   build: claude
   review: codex
