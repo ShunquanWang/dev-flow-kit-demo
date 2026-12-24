@@ -1,0 +1,101 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 不设 workflow 级 permissions，改为按 job 最小授权：
+# build 只做只读校验（npm ci / lint / build），拿不到任何 write 权限；
+# 发布所需的写权限（pages、id-token）只授予 deploy job。
+#
+# 并发锁放在 workflow 级：concurrency 在 run 入队时就开始生效，所以同一 main 的
+# 连续 push 不会并行构建，也不会出现旧提交晚完成、再覆盖新提交的情况。
+#
+# 组名刻意不拼 github.ref：GitHub 官方文档明确「并发组名称大小写不敏感」
+# （prod 与 Prod 视为同一组），Actions 表达式里的 github.ref == 'refs/heads/main'
+# 同样大小写不敏感，所以 refs/heads/MAIN 无论怎么拼进组名都无法和
+# refs/heads/main 分开。这里改为按事件分两类组名：
+#   - push：只可能来自 refs/heads/main（on.push.branches 的分支名匹配区分大小写，
+#     glob 字符类把 a-z 与 A-Z 分开定义），因此所有 push run 固定落在
+#     deploy-pages-main 这一个组，cancel-in-progress 让新 run 直接取消旧 run；
+#   - workflow_dispatch：可以选择任意分支（含 MAIN），每次 run 用 github.run_id
+#     生成独有组名，永远不与 deploy-pages-main 同组，既不会取消 main 的部署，
+#     也不会被 main 的部署取消。
+# 分支门禁仍由 build job 用 shell 的 [ ] 严格比较（大小写敏感）写入 job output，
+# deploy job 只认这个 output，所以 refs/heads/MAIN 即使被手动触发也绝不会部署。
+# 注意：push 组名是常量，前提是 on.push.branches 只保留 main；以后若把 push 放开到
+# 其它分支，必须重做并发组设计（ref 无法在表达式里大小写敏感地区分）。
+concurrency:
+  group: ${{ github.event_name == 'push' && 'deploy-pages-main' || format('deploy-pages-manual-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      # 仅当 ref 大小写严格等于 refs/heads/main 时为 true，作为 deploy 的唯一门禁。
+      publish: ${{ steps.gate.outputs.publish }}
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Decide whether this ref may publish
+        id: gate
+        # shell 的 [ ] 字符串比较区分大小写：refs/heads/MAIN 不会等于 refs/heads/main。
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "非 main 分支（$GITHUB_REF），只做校验，不发布。"
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    # 门禁只看 build 用大小写敏感比较算出的 output，不再用表达式比较 ref 字符串。
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # workflow 级并发已经保证只有最新的 main push 能走到这里；job 级 pages 组是
+    # 发布阶段的第二把锁：被门禁挡住（非 main，含 MAIN 之类）的 run 不会执行
+    # deploy，因而进不了这个组，所以这里不存在大小写绕过；而真正要发布的 run
+    # （自动 push 与手动 dispatch 都算）在同一时刻最多只有一个在跑。
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
