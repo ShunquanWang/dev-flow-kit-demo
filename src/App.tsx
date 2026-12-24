@@ -12,6 +12,12 @@ function App() {
   const [count, setCount] = useState(0);
 
   return (
+    <>
+      <header className="border-b border-night-line">
+        <div className="mx-auto max-w-3xl px-6 py-5">
+          <span className="text-lg font-semibold tracking-tight text-paper">DevFlow</span>
+        </div>
+      </header>
     <main className="mx-auto flex min-h-svh max-w-3xl flex-col justify-center px-6 py-16">
       <p className="font-mono text-xs tracking-[0.22em] text-night-accent uppercase">
         Frontend starter
@@ -46,6 +52,7 @@ function App() {
 
       <CalendarPanel />
     </main>
+    </>
   );
 }
 
