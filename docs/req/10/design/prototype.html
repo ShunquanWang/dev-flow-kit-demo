@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="auto">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>REQ-10 站点名称页头 · 静态原型</title>
+    <!--
+      REQ-10 首页顶部站点名称「DevFlow」· 设计静态原型
+      ---------------------------------------------------------------
+      单文件、零依赖、零外部请求（不加载 Google Fonts，字形按系统字体回退）。
+      双击即可离线打开，不需要 npm run dev。只用于设计过稿，不是实现：
+      1) 主体按实现后的结构复刻首页：非固定顶层 <header>（banner）+ 现有 <main>；
+      2) 顶部工具条可切「自适应 / 1280×800 / 375×667」三种预览，设备帧内可独立滚动，
+         用于核对两档视口下的对齐、宽度、页头非固定与无横向滚动；
+      3) 可开启对齐辅助线；读数条实时显示站点名/内容列左边缘与 <main> 宽度；
+      4) 工具条、读数条、辅助线、底部说明区均为原型附加物，实装中不存在，
+         点「隐藏原型说明」可得到干净首页观感。
+      定稿规格与类串见 docs/req/10/design/design.md §3 / §4。
+    -->
+    <style>
+      :root {
+        /* 与 src/index.css @theme 一一对应的现有 token（未新增 token） */
+        --color-night: #0d0b09;
+        --color-night-raised: #191612;
+        --color-night-line: #857a6c;
+        --color-night-accent: #ea580c;
+        --color-paper: #f4efe4;
+
+        --font-sans: "IBM Plex Sans", "PingFang SC", "Noto Sans SC", sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+        /* text-paper/70：与 Tailwind v4 /70 等价，UI 实测合成色 #afaba2（on night） */
+        --color-paper-70: color-mix(in srgb, var(--color-paper) 70%, transparent);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      /* body { background: var(--color-night); color: var(--color-paper) } */
+      html,
+      body {
+        margin: 0;
+        background: var(--color-night);
+        color: var(--color-paper);
+        font-family: var(--font-sans);
+      }
+
+      /* ---------- 原型附加：顶部工具条与读数条（实装无此元素） ---------- */
+      .proto-bar,
+      .proto-info {
+        padding: 0.5rem 1.5rem;
+        border-bottom: 1px dashed var(--color-night-line);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        color: var(--color-paper-70);
+      }
+      .proto-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+      }
+      .proto-bar strong {
+        color: var(--color-night-accent);
+        font-weight: 500;
+      }
+      .proto-bar .spacer {
+        flex: 1 1 1rem;
+      }
+      .proto-bar button {
+        padding: 0.25rem 0.5rem;
+        border: 1px solid var(--color-night-line);
+        background: transparent;
+        color: var(--color-paper);
+        font: inherit;
+        line-height: 1.25rem;
+        cursor: pointer;
+      }
+      .proto-bar button:hover {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+      .proto-bar button.on {
+        border-color: var(--color-paper);
+        background: var(--color-paper);
+        color: var(--color-night);
+      }
+      .proto-bar button:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
+      }
+      .proto-info {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        border-bottom-style: solid;
+      }
+      .proto-info b {
+        color: var(--color-paper);
+        font-weight: 500;
+      }
+      .proto-info .ok {
+        color: var(--color-night-accent);
+      }
+      .proto-info .bad {
+        color: var(--color-paper);
+        text-decoration: underline wavy var(--color-night-accent);
+      }
+
+      html.proto-clean .proto-bar,
+      html.proto-clean .proto-info,
+      html.proto-clean .proto-only {
+        display: none;
+      }
+      html.proto-clean .stage {
+        padding: 0 !important;
+      }
+
+      /* ---------- 视口预览舞台（原型附加） ---------- */
+      .stage {
+        padding: 0;
+        background: var(--color-night);
+      }
+      html[data-mode="1280"] .stage,
+      html[data-mode="375"] .stage {
+        padding: 1.25rem 1.5rem 2rem;
+      }
+      .frame-wrap {
+        position: relative;
+      }
+      .viewport {
+        position: relative;
+        /* 容器查询：让设备帧内的 sm: 断点（40rem）按帧宽生效，而不是按浏览器窗口宽度 */
+        container-type: inline-size;
+      }
+      html[data-mode="1280"] .viewport,
+      html[data-mode="375"] .viewport {
+        overflow: auto;
+        outline: 1px solid var(--color-night-line);
+        background: var(--color-night);
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: top left;
+      }
+      .page-shell {
+        position: relative;
+      }
+
+      /* ---------- 实现后的页头：header.border-b.border-night-line ---------- */
+      /* 外层 header 不设 max-w/px，border-b 横跨整宽；position 为 static（非固定） */
+      .site-header {
+        border-bottom: 1px solid var(--color-night-line);
+      }
+      /* div.mx-auto.max-w-3xl.px-6.py-5 —— 与 <main> 同一对齐容器 */
+      .site-header-inner {
+        margin: 0 auto;
+        max-width: 48rem;
+        padding: 1.25rem 1.5rem;
+      }
+      /* span.text-lg.font-semibold.tracking-tight.text-paper */
+      .site-name {
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        color: var(--color-paper);
+      }
+
+      /* ---------- main: mx-auto flex min-h-svh max-w-3xl flex-col justify-center px-6 py-16 ---------- */
+      .page {
+        margin: 0 auto;
+        display: flex;
+        min-height: var(--frame-min-h, 100svh);
+        max-width: 48rem;
+        flex-direction: column;
+        justify-content: center;
+        padding: 4rem 1.5rem;
+      }
+
+      /* p.font-mono text-xs tracking-[0.22em] text-night-accent uppercase */
+      .eyebrow {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--color-night-accent);
+      }
+
+      /* h1.mt-4 text-4xl font-semibold tracking-tight sm:text-5xl */
+      .title {
+        margin: 1rem 0 0;
+        font-size: 2.25rem;
+        line-height: 2.5rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+      @container (min-width: 40rem) {
+        .title {
+          font-size: 3rem;
+          line-height: 1;
+        }
+      }
+
+      /* p.mt-4 max-w-xl text-base leading-7 text-paper/70 */
+      .lede {
+        margin: 1rem 0 0;
+        max-width: 36rem;
+        font-size: 1rem;
+        line-height: 1.75rem;
+        color: var(--color-paper-70);
+      }
+      .lede code {
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+      }
+
+      /* ul.mt-10 grid gap-3 sm:grid-cols-2 */
+      .stack {
+        margin: 2.5rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.75rem;
+      }
+      @container (min-width: 40rem) {
+        .stack {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* li.flex items-baseline justify-between border border-night-line bg-night-raised px-4 py-3 */
+      .stack li {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        border: 1px solid var(--color-night-line);
+        background: var(--color-night-raised);
+        padding: 0.75rem 1rem;
+      }
+      .stack .name {
+        font-weight: 500;
+      }
+      /* span.font-mono text-xs text-paper/70 */
+      .stack .detail {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+
+      /* button.mt-10 w-fit border border-paper bg-paper px-4 py-2 font-mono text-sm text-night
+                transition hover:bg-night-accent hover:border-night-accent hover:text-night */
+      .btn-primary {
+        margin-top: 2.5rem;
+        width: fit-content;
+        border: 1px solid var(--color-paper);
+        background: var(--color-paper);
+        color: var(--color-night);
+        padding: 0.5rem 1rem;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+        transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .btn-primary:hover {
+        background: var(--color-night-accent);
+        border-color: var(--color-night-accent);
+        color: var(--color-night);
+      }
+
+      /* section.mt-12 border-t border-night-line pt-10 */
+      .calendar {
+        margin-top: 3rem;
+        border-top: 1px solid var(--color-night-line);
+        padding-top: 2.5rem;
+      }
+      /* h2.text-2xl font-semibold tracking-tight */
+      .calendar h2 {
+        margin: 0;
+        font-size: 1.5rem;
+        line-height: 2rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+
+      /* div.mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 */
+      .cal-meta {
+        margin-top: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 1.5rem;
+        row-gap: 0.25rem;
+      }
+      /* span.font-mono text-lg tabular-nums */
+      .clock {
+        font-family: var(--font-mono);
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+        font-variant-numeric: tabular-nums;
+      }
+      /* span.font-mono text-xs text-paper/70 */
+      .selected-line {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+
+      /* div.mt-6 flex flex-wrap gap-2 */
+      .controls {
+        margin-top: 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      /* button.border border-night-line px-3 py-1.5 font-mono text-xs
+                transition hover:border-night-accent hover:text-night-accent */
+      .nav {
+        border: 1px solid var(--color-night-line);
+        background: transparent;
+        color: inherit;
+        padding: 0.375rem 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        cursor: pointer;
+        transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .nav:hover {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+
+      /* p.mt-6 font-mono text-sm */
+      .month-title {
+        margin: 1.5rem 0 0;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+      }
+
+      /* div.mt-4 max-w-md role="grid" */
+      .grid {
+        margin-top: 1rem;
+        max-width: 28rem;
+      }
+      /* div.grid grid-cols-7 gap-1 / div.mt-1 grid grid-cols-7 gap-1 */
+      .row {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 0.25rem;
+      }
+      .row + .row,
+      .row--head + .row {
+        margin-top: 0.25rem;
+      }
+      /* div.flex h-8 items-center justify-center font-mono text-xs text-paper/70 */
+      .weekday {
+        display: flex;
+        height: 2rem;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+      /* 格子外层 div.p-0.5 */
+      .cell-holder {
+        padding: 0.125rem;
+      }
+
+      /* button.flex h-10 w-full items-center justify-center border font-mono text-sm transition
+                border-night-line text-paper hover:border-night-accent hover:text-night-accent */
+      .cell {
+        display: flex;
+        height: 2.5rem;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--color-night-line);
+        background: transparent;
+        color: var(--color-paper);
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+        transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+          background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .cell:hover {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+      /* 今天：border-night-accent text-night-accent（现状无 hover 态） */
+      .cell--today {
+        border-color: var(--color-night-accent);
+        color: var(--color-night-accent);
+      }
+      /* 选中：border-paper bg-paper text-night */
+      .cell--selected {
+        border-color: var(--color-paper);
+        background: var(--color-paper);
+        color: var(--color-night);
+      }
+      .cell--selected:hover {
+        border-color: var(--color-paper);
+        color: var(--color-night);
+      }
+      /* 选中且今天：ring-2 ring-night-accent ring-offset-2 ring-offset-night */
+      .cell--selected-today {
+        border-color: var(--color-paper);
+        background: var(--color-paper);
+        color: var(--color-night);
+        box-shadow: 0 0 0 2px var(--color-night), 0 0 0 4px var(--color-night-accent);
+      }
+      /* 焦点环：ring-offset-1 + ring-2 */
+      .cell:focus-visible,
+      .nav:focus-visible,
+      .btn-primary:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
+      }
+      .cell--selected-today:focus-visible {
+        box-shadow: 0 0 0 1px var(--color-night), 0 0 0 3px var(--color-night-accent);
+      }
+
+      /* ---------- 原型附加：对齐辅助线（实装无此元素） ---------- */
+      .guides {
+        position: absolute;
+        inset: 0;
+        display: none;
+        pointer-events: none;
+      }
+      html.show-guides .guides {
+        display: block;
+      }
+      .guides-inner {
+        position: relative;
+        margin: 0 auto;
+        max-width: 48rem;
+        height: 100%;
+      }
+      .guides-inner::before,
+      .guides-inner::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        border-left: 1px dashed var(--color-night-accent);
+        opacity: 0.75;
+      }
+      /* 内容列左/右边缘 = 容器内 1.5rem (px-6) 处 */
+      .guides-inner::before {
+        left: 1.5rem;
+      }
+      .guides-inner::after {
+        right: 1.5rem;
+      }
+
+      /* ---------- 原型附加：底部设计规格与对比度说明（实装无此区块） ---------- */
+      .notes {
+        max-width: 48rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.5rem 4rem;
+        border-top: 1px dashed var(--color-night-line);
+      }
+      .notes h2 {
+        margin: 0 0 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+        color: var(--color-paper);
+      }
+      .notes h3 {
+        margin: 1.75rem 0 0.5rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+        color: var(--color-paper);
+      }
+      .notes p,
+      .notes li {
+        margin: 0.25rem 0;
+        font-size: 0.8125rem;
+        line-height: 1.5rem;
+        color: var(--color-paper-70);
+      }
+      .notes ul {
+        margin: 0.5rem 0 0;
+        padding-left: 1.25rem;
+      }
+      .notes code {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--color-paper);
+      }
+      .notes table {
+        width: 100%;
+        margin-top: 0.75rem;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        line-height: 1.125rem;
+      }
+      .notes th,
+      .notes td {
+        padding: 0.375rem 0.5rem;
+        border: 1px solid var(--color-night-line);
+        text-align: left;
+        vertical-align: top;
+        color: var(--color-paper-70);
+        overflow-wrap: anywhere;
+      }
+      .notes th {
+        color: var(--color-paper);
+        font-weight: 500;
+      }
+      .notes tr.hl td {
+        color: var(--color-paper);
+      }
+      .notes tr.hl b {
+        color: var(--color-night-accent);
+        font-weight: 500;
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: 0.5rem;
+        margin: 0.75rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .swatches li {
+        border: 1px solid var(--color-night-line);
+        padding: 0.5rem 0.625rem;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        line-height: 1rem;
+        color: var(--color-paper-70);
+      }
+      .swatches .chip {
+        display: block;
+        height: 1.25rem;
+        margin-bottom: 0.375rem;
+        border: 1px solid rgb(255 255 255 / 0.08);
+      }
+      .swatches b {
+        display: block;
+        font-weight: 500;
+        color: var(--color-paper);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-bar proto-only">
+      <span><strong>REQ-10 静态原型</strong> · 首页顶部站点名称「DevFlow」</span>
+      <span class="spacer"></span>
+      <button type="button" data-mode="auto" class="on">自适应</button>
+      <button type="button" data-mode="1280">1280×800</button>
+      <button type="button" data-mode="375">375×667</button>
+      <button type="button" id="guides-toggle">显示对齐辅助线</button>
+      <button type="button" id="clean-toggle">隐藏原型说明</button>
+    </div>
+
+    <div class="proto-info proto-only" id="proto-info" aria-live="polite">
+      正在测量…
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="frame-wrap" id="frame-wrap">
+        <div class="viewport" id="viewport">
+          <div class="page-shell" id="page-shell">
+            <header class="site-header" id="site-header">
+              <div class="site-header-inner">
+                <span class="site-name" id="site-name">DevFlow</span>
+              </div>
+            </header>
+
+            <main class="page" id="main">
+              <p class="eyebrow" id="eyebrow">Frontend starter</p>
+              <h1 class="title">React + TypeScript + Tailwind + Vite</h1>
+              <p class="lede">
+                项目已初始化。编辑 <code>src/App.tsx</code> 后保存，即可看到热更新。
+              </p>
+
+              <ul class="stack">
+                <li><span class="name">React</span><span class="detail">19</span></li>
+                <li><span class="name">TypeScript</span><span class="detail">strict</span></li>
+                <li><span class="name">Tailwind CSS</span><span class="detail">v4</span></li>
+                <li><span class="name">Vite</span><span class="detail">dev server</span></li>
+              </ul>
+
+              <button type="button" class="btn-primary" id="count-btn">
+                Count is <span id="count">0</span>
+              </button>
+
+              <section class="calendar" aria-labelledby="calendar-heading">
+                <h2 id="calendar-heading">日历</h2>
+
+                <div class="cal-meta">
+                  <span class="clock" id="clock">0000-00-00 00:00:00</span>
+                  <span class="selected-line" id="selected-line">选中日期：0000-00-00</span>
+                </div>
+
+                <div class="controls">
+                  <button type="button" class="nav" data-action="prev-year" aria-label="上一年">上一年</button>
+                  <button type="button" class="nav" data-action="next-year" aria-label="下一年">下一年</button>
+                  <button type="button" class="nav" data-action="prev-month" aria-label="上一月">上一月</button>
+                  <button type="button" class="nav" data-action="next-month" aria-label="下一月">下一月</button>
+                  <button type="button" class="nav" data-action="prev-day" aria-label="上一日">上一日</button>
+                  <button type="button" class="nav" data-action="next-day" aria-label="下一日">下一日</button>
+                </div>
+
+                <p class="month-title" id="month-title"></p>
+
+                <div class="grid" role="grid" id="grid" aria-label="日历" aria-colcount="7"></div>
+              </section>
+            </main>
+
+            <div class="guides proto-only" aria-hidden="true">
+              <div class="guides-inner"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="notes proto-only">
+      <h2>原型附加 · 定稿规格与对比度（实装没有这一块）</h2>
+      <p>
+        页头：非固定顶层 <code>&lt;header&gt;</code>（隐式 banner），位于 <code>&lt;main&gt;</code> 之前；
+        站点名为纯文本 <code>&lt;span&gt;</code>，不做链接、不可聚焦；整宽底部 1px <code>night-line</code> 分隔线。
+        切到 1280×800 / 375×667 后，在视口框内纵向滚动可验证页头随滚动离开、不吸顶、不遮挡日历。
+      </p>
+
+      <h3>站点名称视觉规格（design.md §3）</h3>
+      <div style="overflow-x: auto">
+        <table>
+          <colgroup>
+            <col style="width: 22%" />
+            <col style="width: 30%" />
+            <col style="width: 48%" />
+          </colgroup>
+          <tbody>
+            <tr><td>元素 / 文案</td><td><code>&lt;span&gt;</code> · 精确 DevFlow</td><td>非标题、非链接、不可聚焦；原样大小写，不做 text-transform</td></tr>
+            <tr><td>字体 / 字号</td><td>IBM Plex Sans（继承）· 18px / 28px</td><td><code>text-lg</code>（1.125rem / 1.75rem）</td></tr>
+            <tr><td>字重 / 字距</td><td>600 · -0.025em</td><td><code>font-semibold tracking-tight</code>，与 H1/h2 一致</td></tr>
+            <tr class="hl"><td>文字颜色</td><td><b>paper #f4efe4</b> on night #0d0b09</td><td><code>text-paper</code> · 对比度 <b>17.13:1</b>（≥4.5:1）</td></tr>
+            <tr><td>背景 / 底边线</td><td>无背景（透出 night）· 1px night-line #857a6c</td><td><code>border-b border-night-line</code> 横跨整宽 · 非文本 <b>4.68:1</b>（≥3:1）</td></tr>
+            <tr><td>内边距 / 高度</td><td>上下 20px · 左右 24px · 页头总高 69px</td><td><code>py-5 px-6</code>；两档视口一致</td></tr>
+            <tr><td>对齐容器</td><td>与 &lt;main&gt; 同为 <code>mx-auto max-w-3xl px-6</code></td><td>1280 宽下内容列 768px 居中、左边缘 280px；375 宽下左边缘 24px</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>实现时对照的类串（design.md §3.1）</h3>
+      <p style="margin-top: 0.5rem">
+        <code>&lt;header className="border-b border-night-line"&gt;</code><br />
+        <code>&nbsp;&nbsp;&lt;div className="mx-auto max-w-3xl px-6 py-5"&gt;</code><br />
+        <code>&nbsp;&nbsp;&nbsp;&nbsp;&lt;span className="text-lg font-semibold tracking-tight text-paper"&gt;DevFlow&lt;/span&gt;</code><br />
+        <code>&nbsp;&nbsp;&lt;/div&gt;</code><br />
+        <code>&lt;/header&gt;</code>
+      </p>
+      <p>未新增 token、未新增组件。实现只改 <code>src/App.tsx</code>（Fragment 包住新增 header 与现有 main）与 <code>index.html</code>（<code>&lt;title&gt;DevFlow&lt;/title&gt;</code>）。</p>
+
+      <h3>对比度实测表（WCAG 2.1，沿用 #9 附录 A 算法）</h3>
+      <div style="overflow-x: auto">
+        <table>
+          <colgroup>
+            <col style="width: 30%" />
+            <col style="width: 18%" />
+            <col style="width: 18%" />
+            <col style="width: 16%" />
+            <col style="width: 18%" />
+          </colgroup>
+          <thead>
+            <tr><th>对象</th><th>前景</th><th>背景</th><th>实测比值</th><th>阈值</th></tr>
+          </thead>
+          <tbody>
+            <tr class="hl"><td>站点名称（定稿）</td><td>paper #f4efe4</td><td>night #0d0b09</td><td><b>17.13:1</b></td><td>≥4.5 ✅</td></tr>
+            <tr class="hl"><td>页头底边线（定稿，非文本）</td><td>night-line #857a6c</td><td>night #0d0b09</td><td><b>4.68:1</b></td><td>≥3 ✅</td></tr>
+            <tr><td>备选（未采用）强调橙</td><td>night-accent #ea580c</td><td>night #0d0b09</td><td>5.52:1</td><td>≥4.5 ✅</td></tr>
+            <tr><td>备选（未采用）次级文字</td><td>paper/70（合成 #afaba2）</td><td>night #0d0b09</td><td>8.58:1</td><td>≥4.5 ✅</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Token 色板（全部为现有 token，未新增）</h3>
+      <ul class="swatches">
+        <li>
+          <span class="chip" style="background: var(--color-night)"></span>
+          <b>--color-night</b>#0d0b09 · 画布 / 页头背景
+        </li>
+        <li>
+          <span class="chip" style="background: var(--color-night-line)"></span>
+          <b>--color-night-line</b>#857a6c · 页头底边线
+        </li>
+        <li>
+          <span class="chip" style="background: var(--color-paper)"></span>
+          <b>--color-paper</b>#f4efe4 · 站点名文字
+        </li>
+        <li>
+          <span class="chip" style="background: var(--color-night-accent)"></span>
+          <b>--color-night-accent</b>#ea580c · 现有强调色（页头未用）
+        </li>
+      </ul>
+
+      <h3>原型使用说明</h3>
+      <ul>
+        <li>「自适应」：页面按当前浏览器窗口宽度铺满，适合看整体观感；</li>
+        <li>「1280×800」/「375×667」：生成对应尺寸视口框，框内独立纵向滚动；1280 帧在窗口不足时自动等比缩小；</li>
+        <li>读数条显示当前视口的 站点名 left / 内容列 left / Δ / main 宽度 / 页头高度 / 横向是否溢出；</li>
+        <li>对齐辅助线（橙色虚线）画出内容列左右边界，与站点名、<code>Frontend starter</code>、H1、日历左边缘重合；</li>
+        <li>日历可点选、可用 6 个导航按钮与方向键 / Home / End，Tab 只有 1 个日期停靠点，与现有实现一致。</li>
+      </ul>
+    </section>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
+
+        const today = (function () {
+          const now = new Date();
+          return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
+        })();
+
+        let selected = { year: today.year, month: today.month, day: today.day };
+        let pendingFocus = null;
+        let count = 0;
+
+        function pad(value, length) {
+          return String(value).padStart(length, "0");
+        }
+
+        function daysInMonth(year, month) {
+          return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        }
+
+        // 周一起始：0 = 周一 … 6 = 周日
+        function mondayIndex(year, month, day) {
+          return (new Date(Date.UTC(year, month, day)).getUTCDay() + 6) % 7;
+        }
+
+        function dateKey(date) {
+          return (
+            pad(date.year, 4) + "-" + pad(date.month + 1, 2) + "-" + pad(date.day, 2)
+          );
+        }
+
+        function isSameDay(a, b) {
+          return a.year === b.year && a.month === b.month && a.day === b.day;
+        }
+
+        function clampDay(year, month, day) {
+          return Math.min(day, daysInMonth(year, month));
+        }
+
+        function addDays(date, delta) {
+          const step = delta > 0 ? 1 : -1;
+          let year = date.year;
+          let month = date.month;
+          let day = date.day;
+
+          for (let i = 0; i < Math.abs(delta); i += 1) {
+            day += step;
+            if (day < 1) {
+              month -= 1;
+              if (month < 0) {
+                month = 11;
+                year -= 1;
+              }
+              day = daysInMonth(year, month);
+            } else if (day > daysInMonth(year, month)) {
+              month += 1;
+              if (month > 11) {
+                month = 0;
+                year += 1;
+              }
+              day = 1;
+            }
+          }
+
+          return { year: year, month: month, day: day };
+        }
+
+        function addMonths(date, delta) {
+          const index = date.year * 12 + date.month + delta;
+          const year = Math.floor(index / 12);
+          const month = ((index % 12) + 12) % 12;
+          return { year: year, month: month, day: clampDay(year, month, date.day) };
+        }
+
+        function addYears(date, delta) {
+          const year = date.year + delta;
+          return { year: year, month: date.month, day: clampDay(year, date.month, date.day) };
+        }
+
+        const grid = document.getElementById("grid");
+        const monthTitle = document.getElementById("month-title");
+        const selectedLine = document.getElementById("selected-line");
+
+        // 与实装一致：点选/方向键移动后焦点留在被选中的日期格上。
+        function select(date, keepFocus) {
+          if (keepFocus) pendingFocus = date;
+          selected = date;
+          render();
+        }
+
+        function onKeyDown(event, date) {
+          let target = null;
+
+          if (event.key === "ArrowLeft") target = addDays(date, -1);
+          else if (event.key === "ArrowRight") target = addDays(date, 1);
+          else if (event.key === "ArrowUp") target = addDays(date, -7);
+          else if (event.key === "ArrowDown") target = addDays(date, 7);
+          else if (event.key === "Home") target = { year: date.year, month: date.month, day: 1 };
+          else if (event.key === "End")
+            target = { year: date.year, month: date.month, day: daysInMonth(date.year, date.month) };
+
+          if (!target) return;
+
+          event.preventDefault();
+          select(target, true);
+        }
+
+        function buildWeeks(date) {
+          const total = daysInMonth(date.year, date.month);
+          const leading = mondayIndex(date.year, date.month, 1);
+          const cells = [];
+
+          for (let i = 0; i < leading; i += 1) cells.push(null);
+          for (let day = 1; day <= total; day += 1)
+            cells.push({ year: date.year, month: date.month, day: day });
+          while (cells.length % 7 !== 0) cells.push(null);
+
+          const weeks = [];
+          for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+          return weeks;
+        }
+
+        function render() {
+          const tabStopKey = dateKey(selected);
+          const weeks = buildWeeks(selected);
+
+          grid.setAttribute("aria-label", selected.year + " 年 " + (selected.month + 1) + " 月日历");
+          grid.replaceChildren();
+
+          const headRow = document.createElement("div");
+          headRow.className = "row row--head";
+          headRow.setAttribute("role", "row");
+
+          WEEK_LABELS.forEach(function (label, columnIndex) {
+            const cell = document.createElement("div");
+            cell.className = "weekday";
+            cell.setAttribute("role", "columnheader");
+            cell.setAttribute("aria-colindex", String(columnIndex + 1));
+            cell.setAttribute("aria-label", "星期" + label);
+            cell.textContent = label;
+            headRow.append(cell);
+          });
+          grid.append(headRow);
+
+          weeks.forEach(function (week) {
+            const row = document.createElement("div");
+            row.className = "row";
+            row.setAttribute("role", "row");
+
+            week.forEach(function (cell, columnIndex) {
+              const holder = document.createElement("div");
+              holder.className = "cell-holder";
+              holder.setAttribute("role", "gridcell");
+              holder.setAttribute("aria-colindex", String(columnIndex + 1));
+
+              if (!cell) {
+                row.append(holder);
+                return;
+              }
+
+              const key = dateKey(cell);
+              const isToday = isSameDay(cell, today);
+              const isSelected = isSameDay(cell, selected);
+              let className = "cell";
+
+              if (isToday) className += " cell--today";
+              if (isSelected) className += " cell--selected";
+              if (isToday && isSelected) className += " cell--selected-today";
+
+              holder.setAttribute("aria-selected", String(isSelected));
+
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = className;
+              button.dataset.date = key;
+              button.textContent = String(cell.day);
+              button.setAttribute("aria-label", key);
+              if (isToday) button.setAttribute("aria-current", "date");
+              button.tabIndex = key === tabStopKey ? 0 : -1;
+              button.addEventListener("click", function () {
+                select(cell, true);
+              });
+              button.addEventListener("keydown", function (event) {
+                onKeyDown(event, cell);
+              });
+
+              holder.append(button);
+              row.append(holder);
+            });
+
+            grid.append(row);
+          });
+
+          monthTitle.textContent = selected.year + " 年 " + (selected.month + 1) + " 月";
+          selectedLine.textContent = "选中日期：" + tabStopKey;
+
+          if (pendingFocus) {
+            const focusKey = dateKey(pendingFocus);
+            pendingFocus = null;
+            const target = grid.querySelector('button[data-date="' + focusKey + '"]');
+            if (target) target.focus();
+          }
+        }
+
+        const ACTIONS = {
+          "prev-year": function () {
+            return addYears(selected, -1);
+          },
+          "next-year": function () {
+            return addYears(selected, 1);
+          },
+          "prev-month": function () {
+            return addMonths(selected, -1);
+          },
+          "next-month": function () {
+            return addMonths(selected, 1);
+          },
+          "prev-day": function () {
+            return addDays(selected, -1);
+          },
+          "next-day": function () {
+            return addDays(selected, 1);
+          },
+        };
+
+        document.querySelectorAll(".nav[data-action]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            const action = ACTIONS[button.dataset.action];
+            if (action) select(action());
+          });
+        });
+
+        document.getElementById("count-btn").addEventListener("click", function () {
+          count += 1;
+          document.getElementById("count").textContent = String(count);
+        });
+
+        /* ---------- 原型附加：视口预览模式、缩放与实时测量 ---------- */
+
+        const viewport = document.getElementById("viewport");
+        const frameWrap = document.getElementById("frame-wrap");
+        const stage = document.getElementById("stage");
+        const info = document.getElementById("proto-info");
+        const siteHeader = document.getElementById("site-header");
+        const siteName = document.getElementById("site-name");
+        const eyebrow = document.getElementById("eyebrow");
+        const mainEl = document.getElementById("main");
+
+        let currentMode = "auto";
+
+        function applyMode(mode) {
+          currentMode = mode;
+          document.documentElement.dataset.mode = mode;
+          document.querySelectorAll(".proto-bar [data-mode]").forEach(function (button) {
+            button.classList.toggle("on", button.dataset.mode === mode);
+          });
+
+          if (mode === "auto") {
+            viewport.removeAttribute("data-device");
+            viewport.style.width = "";
+            viewport.style.height = "";
+            viewport.style.transform = "";
+            viewport.style.position = "";
+            viewport.style.removeProperty("--frame-min-h");
+            frameWrap.style.position = "";
+            frameWrap.style.width = "";
+            frameWrap.style.height = "";
+            frameWrap.style.margin = "";
+            frameWrap.style.overflow = "";
+            updateInfo();
+            return;
+          }
+
+          const width = mode === "1280" ? 1280 : 375;
+          const height = mode === "1280" ? 800 : 667;
+
+          viewport.setAttribute("data-device", mode);
+          viewport.style.width = width + "px";
+          viewport.style.height = height + "px";
+          viewport.style.setProperty("--frame-min-h", height + "px");
+
+          const stageStyle = getComputedStyle(stage);
+          const available =
+            stage.clientWidth -
+            parseFloat(stageStyle.paddingLeft || "0") -
+            parseFloat(stageStyle.paddingRight || "0");
+          const scale = Math.min(1, Math.max(0.2, available / width));
+
+          viewport.style.transform = scale < 1 ? "scale(" + scale + ")" : "";
+          viewport.style.position = "absolute";
+          viewport.style.top = "0";
+          viewport.style.left = "0";
+
+          frameWrap.style.position = "relative";
+          frameWrap.style.width = Math.round(width * scale) + "px";
+          frameWrap.style.height = Math.round(height * scale) + "px";
+          frameWrap.style.margin = "0 auto";
+          frameWrap.style.overflow = "hidden";
+
+          updateInfo();
+        }
+
+        function updateInfo() {
+          if (!info) return;
+
+          const vpRect = viewport.getBoundingClientRect();
+          const scale = vpRect.width / viewport.clientWidth || 1;
+          const nameLeft = (siteName.getBoundingClientRect().left - vpRect.left) / scale;
+          const contentLeft = (eyebrow.getBoundingClientRect().left - vpRect.left) / scale;
+          const delta = Math.abs(nameLeft - contentLeft);
+          const mainWidth = mainEl.getBoundingClientRect().width / scale;
+          const headerHeight = siteHeader.getBoundingClientRect().height / scale;
+          const viewportWidth = viewport.clientWidth;
+          const horizontalOverflow = viewport.scrollWidth > viewport.clientWidth + 1;
+
+          info.innerHTML =
+            "<span>模式 <b>" +
+            (currentMode === "auto" ? "自适应" : currentMode === "1280" ? "1280×800" : "375×667") +
+            "</b></span>" +
+            "<span>站点名 left <b>" +
+            nameLeft.toFixed(1) +
+            "px</b></span>" +
+            "<span>内容列 left <b>" +
+            contentLeft.toFixed(1) +
+            "px</b></span>" +
+            "<span>Δ <b class='" +
+            (delta <= 1 ? "ok" : "bad") +
+            "'>" +
+            delta.toFixed(1) +
+            "px</b></span>" +
+            "<span>&lt;main&gt; 宽 <b>" +
+            mainWidth.toFixed(0) +
+            "px</b></span>" +
+            "<span>页头高 <b>" +
+            headerHeight.toFixed(0) +
+            "px</b></span>" +
+            "<span>scrollWidth/clientWidth <b>" +
+            viewport.scrollWidth +
+            "/" +
+            viewportWidth +
+            "</b></span>" +
+            "<span>横向溢出 <b class='" +
+            (horizontalOverflow ? "bad" : "ok") +
+            "'>" +
+            (horizontalOverflow ? "是" : "无") +
+            "</b></span>";
+        }
+
+        document.querySelectorAll(".proto-bar [data-mode]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            applyMode(button.dataset.mode);
+          });
+        });
+
+        document.getElementById("guides-toggle").addEventListener("click", function () {
+          const on = document.documentElement.classList.toggle("show-guides");
+          this.classList.toggle("on", on);
+          this.textContent = on ? "隐藏对齐辅助线" : "显示对齐辅助线";
+        });
+
+        document.getElementById("clean-toggle").addEventListener("click", function () {
+          const clean = document.documentElement.classList.toggle("proto-clean");
+          this.textContent = clean ? "显示原型说明" : "隐藏原型说明";
+          applyMode(currentMode);
+        });
+
+        window.addEventListener("resize", function () {
+          applyMode(currentMode);
+        });
+
+        /* ---------- 时钟 ---------- */
+
+        function tick() {
+          const now = new Date();
+          document.getElementById("clock").textContent =
+            pad(now.getFullYear(), 4) +
+            "-" +
+            pad(now.getMonth() + 1, 2) +
+            "-" +
+            pad(now.getDate(), 2) +
+            " " +
+            pad(now.getHours(), 2) +
+            ":" +
+            pad(now.getMinutes(), 2) +
+            ":" +
+            pad(now.getSeconds(), 2);
+        }
+
+        tick();
+        setInterval(tick, 1000);
+        render();
+        applyMode("auto");
+      })();
+    </script>
+  </body>
+</html>
